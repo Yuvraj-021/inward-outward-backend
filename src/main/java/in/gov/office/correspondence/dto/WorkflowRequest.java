@@ -1,0 +1,1 @@
+package in.gov.office.correspondence.dto;import jakarta.validation.constraints.*;public record WorkflowRequest(@Size(max=80)String nextKaryasan,@NotBlank String decision,@Size(max=2000)String remarks,@NotBlank @Size(max=100)String actor){}
