@@ -4,6 +4,8 @@ import in.gov.office.correspondence.dto.AuthDtos.LoginRequest;
 import in.gov.office.correspondence.dto.AuthDtos.LoginResponse;
 import in.gov.office.correspondence.dto.AuthDtos.UserInfo;
 import in.gov.office.correspondence.service.AuthService;
+import in.gov.office.correspondence.service.SystemRegistryService;
+import in.gov.office.correspondence.service.SystemRegistryService.RegionRecord;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,14 +24,21 @@ import org.springframework.web.bind.annotation.RestController;
 @CrossOrigin(origins = "${APP_CORS_ORIGIN:http://localhost:5174}")
 public class AuthController {
     private final AuthService authService;
+    private final SystemRegistryService registry;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, SystemRegistryService registry) {
         this.authService = authService;
+        this.registry = registry;
+    }
+
+    @GetMapping("/regions")
+    public List<RegionRecord> regions() {
+        return registry.listRegions();
     }
 
     @GetMapping("/users")
-    public List<UserInfo> users() {
-        return authService.listLoginUsers();
+    public List<UserInfo> users(@RequestParam(required = false) String regionId) {
+        return authService.listLoginUsers(regionId);
     }
 
     @PostMapping("/login")

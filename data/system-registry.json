@@ -1,0 +1,282 @@
+{
+  "regions" : [ {
+    "id" : "nashik",
+    "officeName" : "आदिवासी विकास आयुक्तालय, महाराष्ट्र राज्य",
+    "regionName" : "नाशिक",
+    "activeYear" : 2026,
+    "years" : [ 2026 ]
+  }, {
+    "id" : "region-c9e472",
+    "officeName" : "प्रकल्प अधिकारी, एकात्मिक आदिवासी विकास प्रकल्प, नाशिक",
+    "regionName" : "नाशिक",
+    "activeYear" : 2026,
+    "years" : [ 2026 ]
+  }, {
+    "id" : "region-4d609f",
+    "officeName" : "प्रकल्प अधिकारी, एकात्मिक आदिवासी विकास प्रकल्प, धुळे",
+    "regionName" : "धुळे",
+    "activeYear" : 2026,
+    "years" : [ 2026 ]
+  } ],
+  "users" : [ {
+    "username" : "superadmin",
+    "password" : "superadmin",
+    "role" : "SUPER_ADMIN",
+    "displayName" : "सुपर अॅडमिन",
+    "karyasan" : null,
+    "regionId" : "nashik"
+  }, {
+    "username" : "inward",
+    "password" : "inward",
+    "role" : "INWARD",
+    "displayName" : "आवक विभाग",
+    "karyasan" : null,
+    "regionId" : "nashik"
+  }, {
+    "username" : "outward",
+    "password" : "outward",
+    "role" : "OUTWARD",
+    "displayName" : "जावक विभाग",
+    "karyasan" : null,
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan1",
+    "password" : "karyasan1",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. १",
+    "karyasan" : "कार्यासन क्र. १",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan2",
+    "password" : "karyasan2",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. २",
+    "karyasan" : "कार्यासन क्र. २",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan3",
+    "password" : "karyasan3",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ३",
+    "karyasan" : "कार्यासन क्र. ३",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan4",
+    "password" : "karyasan4",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ४",
+    "karyasan" : "कार्यासन क्र. ४",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan5",
+    "password" : "karyasan5",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ५",
+    "karyasan" : "कार्यासन क्र. ५",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan6",
+    "password" : "karyasan6",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ६",
+    "karyasan" : "कार्यासन क्र. ६",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan7",
+    "password" : "karyasan7",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ७",
+    "karyasan" : "कार्यासन क्र. ७",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan8",
+    "password" : "karyasan8",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ८",
+    "karyasan" : "कार्यासन क्र. ८",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan9",
+    "password" : "karyasan9",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ९",
+    "karyasan" : "कार्यासन क्र. ९",
+    "regionId" : "nashik"
+  }, {
+    "username" : "karyasan10",
+    "password" : "karyasan10",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. १०",
+    "karyasan" : "कार्यासन क्र. १०",
+    "regionId" : "nashik"
+  }, {
+    "username" : "region-c9e_inward",
+    "password" : "inward",
+    "role" : "INWARD",
+    "displayName" : "आवक विभाग (नाशिक)",
+    "karyasan" : null,
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_outward",
+    "password" : "outward",
+    "role" : "OUTWARD",
+    "displayName" : "जावक विभाग (नाशिक)",
+    "karyasan" : null,
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan1",
+    "password" : "karyasan1",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. १ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. १",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan2",
+    "password" : "karyasan2",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. २ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. २",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan3",
+    "password" : "karyasan3",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ३ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. ३",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan4",
+    "password" : "karyasan4",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ४ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. ४",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan5",
+    "password" : "karyasan5",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ५ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. ५",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan6",
+    "password" : "karyasan6",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ६ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. ६",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan7",
+    "password" : "karyasan7",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ७ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. ७",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan8",
+    "password" : "karyasan8",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ८ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. ८",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan9",
+    "password" : "karyasan9",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ९ (नाशिक)",
+    "karyasan" : "कार्यासन क्र. ९",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-c9e_karyasan10",
+    "password" : "karyasan10",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. १० (नाशिक)",
+    "karyasan" : "कार्यासन क्र. १०",
+    "regionId" : "region-c9e472"
+  }, {
+    "username" : "region-4d6_inward",
+    "password" : "inward",
+    "role" : "INWARD",
+    "displayName" : "आवक विभाग (धुळे)",
+    "karyasan" : null,
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_outward",
+    "password" : "outward",
+    "role" : "OUTWARD",
+    "displayName" : "जावक विभाग (धुळे)",
+    "karyasan" : null,
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan1",
+    "password" : "karyasan1",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. १ (धुळे)",
+    "karyasan" : "कार्यासन क्र. १",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan2",
+    "password" : "karyasan2",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. २ (धुळे)",
+    "karyasan" : "कार्यासन क्र. २",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan3",
+    "password" : "karyasan3",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ३ (धुळे)",
+    "karyasan" : "कार्यासन क्र. ३",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan4",
+    "password" : "karyasan4",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ४ (धुळे)",
+    "karyasan" : "कार्यासन क्र. ४",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan5",
+    "password" : "karyasan5",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ५ (धुळे)",
+    "karyasan" : "कार्यासन क्र. ५",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan6",
+    "password" : "karyasan6",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ६ (धुळे)",
+    "karyasan" : "कार्यासन क्र. ६",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan7",
+    "password" : "karyasan7",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ७ (धुळे)",
+    "karyasan" : "कार्यासन क्र. ७",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan8",
+    "password" : "karyasan8",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ८ (धुळे)",
+    "karyasan" : "कार्यासन क्र. ८",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan9",
+    "password" : "karyasan9",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. ९ (धुळे)",
+    "karyasan" : "कार्यासन क्र. ९",
+    "regionId" : "region-4d609f"
+  }, {
+    "username" : "region-4d6_karyasan10",
+    "password" : "karyasan10",
+    "role" : "KARYASAN",
+    "displayName" : "कार्यासन क्र. १० (धुळे)",
+    "karyasan" : "कार्यासन क्र. १०",
+    "regionId" : "region-4d609f"
+  } ],
+  "letterScopes" : { }
+}

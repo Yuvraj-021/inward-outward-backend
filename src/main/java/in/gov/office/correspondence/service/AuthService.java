@@ -3,8 +3,9 @@ package in.gov.office.correspondence.service;
 import in.gov.office.correspondence.dto.AuthDtos.LoginRequest;
 import in.gov.office.correspondence.dto.AuthDtos.LoginResponse;
 import in.gov.office.correspondence.dto.AuthDtos.UserInfo;
+import in.gov.office.correspondence.service.SystemRegistryService.RegionRecord;
+import in.gov.office.correspondence.service.SystemRegistryService.UserRecord;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,43 +16,30 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AuthService {
-    private record Account(String username, String password, String role, String displayName, String karyasan) {
-        UserInfo toUserInfo() {
-            return new UserInfo(username, role, displayName, karyasan);
-        }
-    }
-
-    private static final List<Account> ACCOUNTS = List.of(
-        new Account("inward", "inward", "INWARD", "आवक विभाग", null),
-        new Account("outward", "outward", "OUTWARD", "जावक विभाग", null),
-        new Account("karyasan1", "karyasan1", "KARYASAN", "कार्यासन क्र. १", "कार्यासन क्र. १"),
-        new Account("karyasan2", "karyasan2", "KARYASAN", "कार्यासन क्र. २", "कार्यासन क्र. २"),
-        new Account("karyasan3", "karyasan3", "KARYASAN", "कार्यासन क्र. ३", "कार्यासन क्र. ३"),
-        new Account("karyasan4", "karyasan4", "KARYASAN", "कार्यासन क्र. ४", "कार्यासन क्र. ४"),
-        new Account("karyasan5", "karyasan5", "KARYASAN", "कार्यासन क्र. ५", "कार्यासन क्र. ५"),
-        new Account("karyasan6", "karyasan6", "KARYASAN", "कार्यासन क्र. ६", "कार्यासन क्र. ६"),
-        new Account("karyasan7", "karyasan7", "KARYASAN", "कार्यासन क्र. ७", "कार्यासन क्र. ७"),
-        new Account("karyasan8", "karyasan8", "KARYASAN", "कार्यासन क्र. ८", "कार्यासन क्र. ८"),
-        new Account("karyasan9", "karyasan9", "KARYASAN", "कार्यासन क्र. ९", "कार्यासन क्र. ९"),
-        new Account("karyasan10", "karyasan10", "KARYASAN", "कार्यासन क्र. १०", "कार्यासन क्र. १०")
-    );
-
+    private final SystemRegistryService registry;
     private final Map<String, UserInfo> sessions = new ConcurrentHashMap<>();
 
-    public List<UserInfo> listLoginUsers() {
-        return ACCOUNTS.stream().map(Account::toUserInfo).toList();
+    public AuthService(SystemRegistryService registry) {
+        this.registry = registry;
+    }
+
+    public List<UserInfo> listLoginUsers(String regionId) {
+        return registry.listUsers().stream()
+            .filter(u -> "SUPER_ADMIN".equals(u.role) || regionId == null || regionId.isBlank() || regionId.equals(u.regionId))
+            .map(u -> toUserInfo(u, regionId))
+            .toList();
     }
 
     public LoginResponse login(LoginRequest request) {
-        String username = request.username().trim().toLowerCase(Locale.ROOT);
-        String password = request.password();
-        Account account = ACCOUNTS.stream()
-            .filter(a -> a.username().equals(username) && a.password().equals(password))
-            .findFirst()
+        UserRecord account = registry.findUser(request.username())
+            .filter(u -> u.password.equals(request.password()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "वापरकर्ता आयडी किंवा पासवर्ड चुकीचा आहे."));
 
+        String effectiveRegionId = "SUPER_ADMIN".equals(account.role) && request.regionId() != null && !request.regionId().isBlank()
+            ? request.regionId()
+            : account.regionId;
+        UserInfo info = toUserInfo(account, effectiveRegionId);
         String token = UUID.randomUUID().toString();
-        UserInfo info = account.toUserInfo();
         sessions.put(token, info);
         return new LoginResponse(token, info);
     }
@@ -67,6 +55,30 @@ public class AuthService {
     public UserInfo requireUser(String authHeader) {
         return resolveOptionalUser(authHeader)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "कृपया पुन्हा लॉगिन करा."));
+    }
+
+    public UserInfo requireSuperAdmin(String authHeader) {
+        UserInfo user = requireUser(authHeader);
+        if (!"SUPER_ADMIN".equals(user.role())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "ही सुविधा फक्त सुपर अॅडमिनसाठी उपलब्ध आहे.");
+        }
+        return user;
+    }
+
+    private UserInfo toUserInfo(UserRecord u, String overrideRegionId) {
+        RegionRecord region = registry.getRegionOrDefault(
+            overrideRegionId != null && !overrideRegionId.isBlank() ? overrideRegionId : u.regionId
+        );
+        return new UserInfo(
+            u.username,
+            u.role,
+            u.displayName,
+            u.karyasan,
+            region.id,
+            region.regionName,
+            region.officeName,
+            region.activeYear
+        );
     }
 
     private Optional<String> extractToken(String authHeader) {

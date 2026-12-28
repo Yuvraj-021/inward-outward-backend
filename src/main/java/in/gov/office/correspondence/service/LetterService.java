@@ -15,6 +15,8 @@ import in.gov.office.correspondence.repository.IdempotencyRepository;
 import in.gov.office.correspondence.repository.LetterAccessRepository;
 import in.gov.office.correspondence.repository.LetterRepository;
 import in.gov.office.correspondence.repository.SequenceRepository;
+import in.gov.office.correspondence.service.SystemRegistryService.LetterScope;
+import in.gov.office.correspondence.service.SystemRegistryService.RegionRecord;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -44,19 +46,22 @@ public class LetterService {
     private final IdempotencyRepository idems;
     private final EventRepository events;
     private final LetterAccessRepository accesses;
+    private final SystemRegistryService registry;
 
     public LetterService(
         LetterRepository l,
         SequenceRepository s,
         IdempotencyRepository i,
         EventRepository e,
-        LetterAccessRepository a
+        LetterAccessRepository a,
+        SystemRegistryService registry
     ) {
         letters = l;
         sequences = s;
         idems = i;
         events = e;
         accesses = a;
+        this.registry = registry;
     }
 
     @Transactional(readOnly = true)
@@ -74,6 +79,11 @@ public class LetterService {
 
     @Transactional
     public Letter create(CreateLetterRequest r, String idem) {
+        return create(r, idem, null);
+    }
+
+    @Transactional
+    public Letter create(CreateLetterRequest r, String idem, UserInfo user) {
         if (idem != null && !idem.isBlank()) {
             var prior = idems.findByKey(idem);
             if (prior.isPresent()) {
@@ -81,8 +91,9 @@ public class LetterService {
             }
         }
         String type = normalizeRegisterType(r.registerType());
+        RegionRecord region = registry.getRegionOrDefault(user != null ? user.regionId() : null);
         LocalDate receivedDate = r.receivedDate() != null ? r.receivedDate() : LocalDate.now();
-        int year = receivedDate.getYear();
+        int year = region.activeYear;
         int sequenceYear = sequenceYearFor(type, year);
         sequences.ensureSequence(type, sequenceYear);
         RegisterSequence seq = sequences.lockSequence(type, sequenceYear)
@@ -103,11 +114,12 @@ public class LetterService {
         l.setPriority(nfc(r.priority()));
         l.setStatus(type.equals("INWARD") ? "PENDING" : "DISPATCHED");
         l = letters.saveAndFlush(l);
+        registry.recordLetterScope(l.getId(), region.id, year);
 
         if (type.equals("INWARD")) {
             accesses.save(new LetterKaryasanAccess(l.getId(), l.getKaryasan(), "ACTIVE"));
         }
-        events.save(new LetterEvent(l.getId(), "CREATED", null, l.getKaryasan(), null, "नोंद तयार केली", "SYSTEM"));
+        events.save(new LetterEvent(l.getId(), "CREATED", null, l.getKaryasan(), null, "नोंद तयार केली", user != null ? user.displayName() : "SYSTEM"));
         if (idem != null && !idem.isBlank()) {
             idems.save(new IdempotencyRecord(idem, l.getId()));
         }
@@ -155,6 +167,7 @@ public class LetterService {
         events.deleteByLetterId(id);
         accesses.deleteByLetterId(id);
         letters.delete(l);
+        registry.removeLetterScope(id);
     }
 
     @Transactional(readOnly = true)
@@ -164,6 +177,11 @@ public class LetterService {
 
     @Transactional(readOnly = true)
     public List<Letter> list(String rawType, String query, UserInfo user) {
+        return list(rawType, query, user, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Letter> list(String rawType, String query, UserInfo user, String regionFilter, Integer yearFilter) {
         String type = normalizeRegisterType(rawType);
         if (user != null && "KARYASAN".equals(user.role()) && !"INWARD".equals(type)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "कार्यासन वापरकर्त्यास जावक नोंदवही पाहण्याची परवानगी नाही.");
@@ -171,12 +189,147 @@ public class LetterService {
         List<Letter> results = (query == null || query.isBlank())
             ? letters.findByRegisterTypeOrderByCreatedAtDesc(type)
             : letters.searchByRegisterType(type, nfc(query.trim()));
+        if (user != null && "SUPER_ADMIN".equals(user.role())) {
+            return results.stream()
+                .filter(l -> matchesScope(l, regionFilter, yearFilter))
+                .toList();
+        }
+        if (user != null) {
+            RegionRecord region = registry.getRegionOrDefault(user.regionId());
+            results = results.stream()
+                .filter(l -> matchesScope(l, region.id, region.activeYear))
+                .toList();
+        }
         if (user != null && "KARYASAN".equals(user.role())) {
             return results.stream()
                 .filter(l -> belongsToHeadKaryasan(l.getKaryasan(), user.karyasan()))
                 .toList();
         }
         return results;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> adminSummary() {
+        List<Letter> allInward = letters.findByRegisterTypeOrderByCreatedAtDesc("INWARD");
+        List<Letter> allOutward = letters.findByRegisterTypeOrderByCreatedAtDesc("OUTWARD");
+        List<Map<String, Object>> byRegion = new java.util.ArrayList<>();
+
+        for (RegionRecord region : registry.listRegions()) {
+            List<Letter> rInward = allInward.stream()
+                .filter(l -> matchesScope(l, region.id, null))
+                .toList();
+            List<Letter> rOutward = allOutward.stream()
+                .filter(l -> matchesScope(l, region.id, null))
+                .toList();
+            long pending = rInward.stream().filter(l -> "PENDING".equals(l.getStatus())).count();
+            long approved = rInward.stream().filter(l -> "APPROVED".equals(l.getStatus())).count();
+            long other = rInward.stream().filter(l -> "REJECTED".equals(l.getStatus()) || "RETURNED".equals(l.getStatus())).count();
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("regionId", region.id);
+            row.put("officeName", region.officeName);
+            row.put("regionName", region.regionName);
+            row.put("activeYear", region.activeYear);
+            row.put("years", region.years);
+            row.put("totalInward", rInward.size());
+            row.put("totalOutward", rOutward.size());
+            row.put("pending", pending);
+            row.put("approved", approved);
+            row.put("other", other);
+            byRegion.add(row);
+        }
+
+        long totalPending = allInward.stream().filter(l -> "PENDING".equals(l.getStatus())).count();
+        long totalApproved = allInward.stream().filter(l -> "APPROVED".equals(l.getStatus())).count();
+        long totalOther = allInward.stream().filter(l -> "REJECTED".equals(l.getStatus()) || "RETURNED".equals(l.getStatus())).count();
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalRegions", registry.listRegions().size());
+        summary.put("totalUsers", registry.listUsers().size());
+        summary.put("totalInward", allInward.size());
+        summary.put("totalOutward", allOutward.size());
+        summary.put("pending", totalPending);
+        summary.put("approved", totalApproved);
+        summary.put("other", totalOther);
+        summary.put("byRegion", byRegion);
+        return summary;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> backupData(String rawPeriod, String regionId, Integer year, Integer month) {
+        String period = (rawPeriod == null ? "MONTHLY" : rawPeriod.trim().toUpperCase(Locale.ROOT));
+        RegionRecord region = registry.getRegionOrDefault(regionId);
+        int targetYear = year != null ? year : region.activeYear;
+        LocalDate today = LocalDate.now();
+        LocalDate startDate;
+        LocalDate endDate;
+        String periodLabel;
+
+        switch (period) {
+            case "WEEKLY" -> {
+                startDate = today.minusDays(6);
+                endDate = today;
+                periodLabel = "साप्ताहिक बॅकअप (" + startDate + " ते " + endDate + ")";
+            }
+            case "YEARLY" -> {
+                startDate = LocalDate.of(targetYear, 1, 1);
+                endDate = LocalDate.of(targetYear, 12, 31);
+                periodLabel = "वार्षिक बॅकअप (" + targetYear + ")";
+            }
+            default -> {
+                int targetMonth = (month != null && month >= 1 && month <= 12) ? month : today.getMonthValue();
+                startDate = LocalDate.of(targetYear, targetMonth, 1);
+                endDate = startDate.withDayOfMonth(startDate.lengthOfMonth());
+                periodLabel = "मासिक बॅकअप (" + targetYear + "-" + String.format("%02d", targetMonth) + ")";
+            }
+        }
+
+        List<Letter> inward = letters.findByRegisterTypeOrderByCreatedAtDesc("INWARD").stream()
+            .filter(l -> matchesScope(l, region.id, targetYear))
+            .filter(l -> {
+                LocalDate d = l.getReceivedDate();
+                return d != null && !d.isBefore(startDate) && !d.isAfter(endDate);
+            })
+            .toList();
+
+        List<Letter> outward = letters.findByRegisterTypeOrderByCreatedAtDesc("OUTWARD").stream()
+            .filter(l -> matchesScope(l, region.id, targetYear))
+            .filter(l -> {
+                LocalDate d = l.getReceivedDate();
+                return d != null && !d.isBefore(startDate) && !d.isAfter(endDate);
+            })
+            .toList();
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("period", period);
+        result.put("periodLabel", periodLabel);
+        result.put("generatedAt", today.toString());
+        result.put("officeName", region.officeName);
+        result.put("regionName", region.regionName);
+        result.put("year", targetYear);
+        result.put("startDate", startDate.toString());
+        result.put("endDate", endDate.toString());
+        result.put("inwardCount", inward.size());
+        result.put("outwardCount", outward.size());
+        result.put("pendingCount", inward.stream().filter(l -> "PENDING".equals(l.getStatus())).count());
+        result.put("approvedCount", inward.stream().filter(l -> "APPROVED".equals(l.getStatus())).count());
+        result.put("otherCount", inward.stream().filter(l -> "REJECTED".equals(l.getStatus()) || "RETURNED".equals(l.getStatus())).count());
+        result.put("inward", inward);
+        result.put("outward", outward);
+        return result;
+    }
+
+    private boolean matchesScope(Letter letter, String regionFilter, Integer yearFilter) {
+        LetterScope scope = registry.getLetterScope(letter.getId());
+        if (regionFilter != null && !regionFilter.isBlank() && !"ALL".equalsIgnoreCase(regionFilter)) {
+            if (!scope.regionId.equalsIgnoreCase(regionFilter.trim())) {
+                return false;
+            }
+        }
+        if (yearFilter != null && yearFilter > 0) {
+            return scope.year == yearFilter;
+        }
+        return true;
     }
 
     @Transactional(readOnly = true)

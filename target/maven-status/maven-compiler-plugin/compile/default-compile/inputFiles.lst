@@ -1,6 +1,7 @@
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/CorrespondenceApplication.java
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/controller/AuthController.java
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/controller/LetterController.java
+/Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/controller/SuperAdminController.java
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/dto/AuthDtos.java
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/dto/CreateLetterRequest.java
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/dto/UpdateLetterRequest.java
@@ -17,3 +18,4 @@
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/repository/SequenceRepository.java
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/service/AuthService.java
 /Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/service/LetterService.java
+/Users/yuvraj/Downloads/inward-outward-final/backend/inward-outward-springboot/src/main/java/in/gov/office/correspondence/service/SystemRegistryService.java

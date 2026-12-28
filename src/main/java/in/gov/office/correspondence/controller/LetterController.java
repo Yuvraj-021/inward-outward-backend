@@ -58,7 +58,7 @@ public class LetterController {
         if (user != null && "KARYASAN".equals(user.role())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "कार्यासन वापरकर्त्यास नवीन नोंद करण्याची परवानगी नाही.");
         }
-        return service.create(r, key);
+        return service.create(r, key, user);
     }
 
     @PutMapping("/letters/{id}")
@@ -91,10 +91,12 @@ public class LetterController {
     public List<Letter> list(
         @RequestParam(defaultValue = "INWARD") String type,
         @RequestParam(required = false) String q,
+        @RequestParam(required = false) String regionId,
+        @RequestParam(required = false) Integer year,
         @RequestHeader(value = "Authorization", required = false) String authorization
     ) {
         UserInfo user = authService.resolveOptionalUser(authorization).orElse(null);
-        return service.list(type, q, user);
+        return service.list(type, q, user, regionId, year);
     }
 
     @GetMapping("/letters/{id}")

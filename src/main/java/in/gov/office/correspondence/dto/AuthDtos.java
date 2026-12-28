@@ -9,14 +9,19 @@ public final class AuthDtos {
 
     public record LoginRequest(
         @NotBlank String username,
-        @NotBlank String password
+        @NotBlank String password,
+        String regionId
     ) {}
 
     public record UserInfo(
         String username,
         String role,
         String displayName,
-        String karyasan
+        String karyasan,
+        String regionId,
+        String regionName,
+        String officeName,
+        int activeYear
     ) {}
 
     public record LoginResponse(
@@ -30,5 +35,26 @@ public final class AuthDtos {
         @Size(max = 2000) String remarks,
         boolean reminderEnabled,
         LocalDate reminderDate
+    ) {}
+
+    public record CreateRegionRequest(
+        @NotBlank String officeName,
+        @NotBlank String regionName,
+        Integer year
+    ) {}
+
+    public record CreateYearRequest(
+        @NotBlank String regionId,
+        int year,
+        boolean setActive
+    ) {}
+
+    public record CreateUserRequest(
+        @NotBlank String username,
+        @NotBlank String password,
+        @NotBlank String role,
+        @NotBlank String displayName,
+        String karyasan,
+        String regionId
     ) {}
 }
