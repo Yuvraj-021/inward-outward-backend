@@ -19,7 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class SystemRegistryService {
     public static final String DEFAULT_REGION_ID = "nashik";
-    public static final int DEFAULT_YEAR = 2026;
+    public static final int DEFAULT_YEAR = 2027;
 
     public static class RegionRecord {
         public String id;
