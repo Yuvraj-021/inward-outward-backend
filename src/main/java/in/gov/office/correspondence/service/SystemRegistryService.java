@@ -1,21 +1,19 @@
 package in.gov.office.correspondence.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import jakarta.annotation.PostConstruct;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import in.gov.office.correspondence.entity.AppUser;
+import in.gov.office.correspondence.entity.Region;
+import in.gov.office.correspondence.entity.RegisterYear;
+import in.gov.office.correspondence.repository.AppUserRepository;
+import in.gov.office.correspondence.repository.RegionRepository;
+import in.gov.office.correspondence.repository.RegisterYearRepository;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -32,12 +30,12 @@ public class SystemRegistryService {
 
         public RegionRecord() {}
 
-        public RegionRecord(String id, String officeName, String regionName, int activeYear) {
+        public RegionRecord(String id, String officeName, String regionName, int activeYear, List<Integer> years) {
             this.id = id;
             this.officeName = officeName;
             this.regionName = regionName;
             this.activeYear = activeYear;
-            this.years.add(activeYear);
+            this.years = years != null ? years : new ArrayList<>();
         }
     }
 
@@ -61,116 +59,74 @@ public class SystemRegistryService {
         }
     }
 
-    public static class LetterScope {
-        public String regionId;
-        public int year;
+    private final RegionRepository regionRepo;
+    private final RegisterYearRepository yearRepo;
+    private final AppUserRepository userRepo;
 
-        public LetterScope() {}
-
-        public LetterScope(String regionId, int year) {
-            this.regionId = regionId;
-            this.year = year;
-        }
+    public SystemRegistryService(
+        RegionRepository regionRepo,
+        RegisterYearRepository yearRepo,
+        AppUserRepository userRepo
+    ) {
+        this.regionRepo = regionRepo;
+        this.yearRepo = yearRepo;
+        this.userRepo = userRepo;
     }
 
-    public static class RegistryData {
-        public List<RegionRecord> regions = new ArrayList<>();
-        public List<UserRecord> users = new ArrayList<>();
-        public Map<Long, LetterScope> letterScopes = new LinkedHashMap<>();
+    @Transactional(readOnly = true)
+    public List<RegionRecord> listRegions() {
+        return regionRepo.findAll().stream()
+            .map(this::toRegionRecord)
+            .toList();
     }
 
-    private final ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
-    private final Path storagePath = Path.of("data", "system-registry.json");
-    private RegistryData data = new RegistryData();
-
-    @PostConstruct
-    public synchronized void init() {
-        if (Files.exists(storagePath)) {
-            try {
-                data = mapper.readValue(storagePath.toFile(), RegistryData.class);
-            } catch (IOException e) {
-                data = new RegistryData();
-            }
-        }
-        ensureSeeded();
-        persist();
-    }
-
-    private void ensureSeeded() {
-        if (data.regions == null) data.regions = new ArrayList<>();
-        if (data.users == null) data.users = new ArrayList<>();
-        if (data.letterScopes == null) data.letterScopes = new LinkedHashMap<>();
-
-        if (data.regions.isEmpty()) {
-            data.regions.add(new RegionRecord(
-                DEFAULT_REGION_ID,
-                "आदिवासी विकास आयुक्तालय, महाराष्ट्र राज्य",
-                "नाशिक",
-                DEFAULT_YEAR
-            ));
-        }
-
-        if (data.users.isEmpty()) {
-            data.users.add(new UserRecord("superadmin", "superadmin", "SUPER_ADMIN", "सुपर अॅडमिन", null, DEFAULT_REGION_ID));
-            data.users.add(new UserRecord("inward", "inward", "INWARD", "आवक विभाग", null, DEFAULT_REGION_ID));
-            data.users.add(new UserRecord("outward", "outward", "OUTWARD", "जावक विभाग", null, DEFAULT_REGION_ID));
-            String[] marathiNums = {"१", "२", "३", "४", "५", "६", "७", "८", "९", "१०"};
-            for (int i = 1; i <= 10; i++) {
-                String label = "कार्यासन क्र. " + marathiNums[i - 1];
-                data.users.add(new UserRecord("karyasan" + i, "karyasan" + i, "KARYASAN", label, label, DEFAULT_REGION_ID));
-            }
-        } else if (data.users.stream().noneMatch(u -> "SUPER_ADMIN".equals(u.role))) {
-            data.users.add(0, new UserRecord("superadmin", "superadmin", "SUPER_ADMIN", "सुपर अॅडमिन", null, DEFAULT_REGION_ID));
-        }
-    }
-
-    private synchronized void persist() {
-        try {
-            Files.createDirectories(storagePath.getParent());
-            Path temp = storagePath.resolveSibling("system-registry.json.tmp");
-            mapper.writeValue(temp.toFile(), data);
-            Files.move(temp, storagePath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            try {
-                mapper.writeValue(storagePath.toFile(), data);
-            } catch (IOException ignored) {
-                // Keep in-memory state if disk write fails
-            }
-        }
-    }
-
-    public synchronized List<RegionRecord> listRegions() {
-        return new ArrayList<>(data.regions);
-    }
-
-    public synchronized RegionRecord getRegionOrDefault(String regionId) {
+    @Transactional(readOnly = true)
+    public RegionRecord getRegionOrDefault(String regionId) {
         if (regionId != null && !regionId.isBlank()) {
-            Optional<RegionRecord> found = data.regions.stream()
-                .filter(r -> r.id.equalsIgnoreCase(regionId.trim()))
-                .findFirst();
-            if (found.isPresent()) return found.get();
+            Optional<Region> found = regionRepo.findById(regionId.trim());
+            if (found.isPresent()) {
+                return toRegionRecord(found.get());
+            }
         }
-        return data.regions.get(0);
+        return regionRepo.findAll().stream()
+            .findFirst()
+            .map(this::toRegionRecord)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "कोणतेही क्षेत्र उपलब्ध नाही."));
     }
 
-    public synchronized RegionRecord createRegion(String officeName, String regionName, Integer year) {
+    @Transactional(readOnly = true)
+    public Long resolveYearId(String regionId, int year) {
+        return yearRepo.findByRegionIdAndYear(regionId, year)
+            .map(RegisterYear::getId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "निवडलेले वर्ष या क्षेत्रासाठी तयार केलेले नाही."));
+    }
+
+    @Transactional(readOnly = true)
+    public Integer getYearValue(Long yearId) {
+        return yearRepo.findById(yearId)
+            .map(RegisterYear::getYear)
+            .orElse(DEFAULT_YEAR);
+    }
+
+    @Transactional
+    public RegionRecord createRegion(String officeName, String regionName, Integer year) {
         int effectiveYear = (year != null && year >= 2000 && year <= 2100) ? year : DEFAULT_YEAR;
         String baseSlug = regionName.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
         if (baseSlug.isBlank() || baseSlug.equals("-")) {
             baseSlug = "region";
         }
         String id = baseSlug + "-" + UUID.randomUUID().toString().substring(0, 6);
-        RegionRecord region = new RegionRecord(id, officeName.trim(), regionName.trim(), effectiveYear);
-        data.regions.add(region);
 
-        // Auto-provision default accounts scoped to this new region
+        Region region = regionRepo.saveAndFlush(new Region(id, officeName.trim(), regionName.trim(), effectiveYear));
+        yearRepo.saveAndFlush(new RegisterYear(id, effectiveYear, true));
+
         String prefix = id.length() > 10 ? id.substring(0, 10) : id;
-        data.users.add(new UserRecord(prefix + "_inward", "inward", "INWARD", "आवक विभाग (" + regionName.trim() + ")", null, id));
-        data.users.add(new UserRecord(prefix + "_outward", "outward", "OUTWARD", "जावक विभाग (" + regionName.trim() + ")", null, id));
-        String[] marathiNums = {"१", "२", "३", "४", "५", "६", "७", "८", "९", "१०"};
-        for (int i = 1; i <= 10; i++) {
+        userRepo.save(new AppUser(prefix + "_inward", "inward", "INWARD", "आवक विभाग (" + regionName.trim() + ")", null, id));
+        userRepo.save(new AppUser(prefix + "_outward", "outward", "OUTWARD", "जावक विभाग (" + regionName.trim() + ")", null, id));
+        String[] marathiNums = {"१", "२", "३", "४", "५", "६", "७", "८", "९", "१०", "११", "१२", "१३", "१४", "१५"};
+        for (int i = 1; i <= 15; i++) {
             String label = "कार्यासन क्र. " + marathiNums[i - 1];
-            data.users.add(new UserRecord(
+            userRepo.save(new AppUser(
                 prefix + "_karyasan" + i,
                 "karyasan" + i,
                 "KARYASAN",
@@ -180,55 +136,58 @@ public class SystemRegistryService {
             ));
         }
 
-        persist();
-        return region;
+        return toRegionRecord(region);
     }
 
-    public synchronized RegionRecord addYear(String regionId, int year, boolean setActive) {
+    @Transactional
+    public RegionRecord addYear(String regionId, int year, boolean setActive) {
         if (year < 2000 || year > 2100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "अवैध वर्ष.");
         }
-        RegionRecord region = data.regions.stream()
-            .filter(r -> r.id.equals(regionId))
-            .findFirst()
+        Region region = regionRepo.findById(regionId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "क्षेत्र सापडले नाही."));
-        if (!region.years.contains(year)) {
-            region.years.add(year);
-            region.years.sort(Integer::compareTo);
-        }
+        RegisterYear target = yearRepo.findByRegionIdAndYear(regionId, year)
+            .orElseGet(() -> yearRepo.saveAndFlush(new RegisterYear(regionId, year, false)));
+
         if (setActive) {
-            region.activeYear = year;
+            deactivateOtherYears(regionId, target.getId());
+            target.setActive(true);
+            region.setActiveYear(year);
+            regionRepo.saveAndFlush(region);
         }
-        persist();
-        return region;
+        return toRegionRecord(region);
     }
 
-    public synchronized RegionRecord activateYear(String regionId, int year) {
-        RegionRecord region = data.regions.stream()
-            .filter(r -> r.id.equals(regionId))
-            .findFirst()
+    @Transactional
+    public RegionRecord activateYear(String regionId, int year) {
+        Region region = regionRepo.findById(regionId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "क्षेत्र सापडले नाही."));
-        if (!region.years.contains(year)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "हे वर्ष अद्याप तयार केलेले नाही. प्रथम वर्ष तयार करा.");
-        }
-        region.activeYear = year;
-        persist();
-        return region;
+        RegisterYear target = yearRepo.findByRegionIdAndYear(regionId, year)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "हे वर्ष अद्याप तयार केलेले नाही. प्रथम वर्ष तयार करा."));
+
+        deactivateOtherYears(regionId, target.getId());
+        target.setActive(true);
+        region.setActiveYear(year);
+        regionRepo.saveAndFlush(region);
+        return toRegionRecord(region);
     }
 
-    public synchronized List<UserRecord> listUsers() {
-        return new ArrayList<>(data.users);
+    @Transactional(readOnly = true)
+    public List<UserRecord> listUsers() {
+        return userRepo.findAll().stream()
+            .map(this::toUserRecord)
+            .toList();
     }
 
-    public synchronized Optional<UserRecord> findUser(String username) {
+    @Transactional(readOnly = true)
+    public Optional<UserRecord> findUser(String username) {
         if (username == null) return Optional.empty();
-        String normalized = username.trim().toLowerCase(Locale.ROOT);
-        return data.users.stream()
-            .filter(u -> u.username.equalsIgnoreCase(normalized))
-            .findFirst();
+        return userRepo.findByUsernameIgnoreCase(username.trim())
+            .map(this::toUserRecord);
     }
 
-    public synchronized UserRecord upsertUser(
+    @Transactional
+    public UserRecord upsertUser(
         String username,
         String password,
         String role,
@@ -238,47 +197,46 @@ public class SystemRegistryService {
     ) {
         String normalized = username.trim().toLowerCase(Locale.ROOT);
         String resolvedRegionId = getRegionOrDefault(regionId).id;
-        Optional<UserRecord> existing = findUser(normalized);
+        String cleanKaryasan = (karyasan == null || karyasan.isBlank()) ? null : karyasan.trim();
+        Optional<AppUser> existing = userRepo.findByUsernameIgnoreCase(normalized);
+        AppUser saved;
         if (existing.isPresent()) {
-            UserRecord u = existing.get();
-            u.password = password;
-            u.role = role.toUpperCase(Locale.ROOT);
-            u.displayName = displayName.trim();
-            u.karyasan = (karyasan == null || karyasan.isBlank()) ? null : karyasan.trim();
-            u.regionId = resolvedRegionId;
-            persist();
-            return u;
+            AppUser u = existing.get();
+            u.setPassword(password);
+            u.setRole(role.toUpperCase(Locale.ROOT));
+            u.setDisplayName(displayName.trim());
+            u.setKaryasan(cleanKaryasan);
+            u.setRegionId(resolvedRegionId);
+            saved = userRepo.saveAndFlush(u);
+        } else {
+            saved = userRepo.saveAndFlush(new AppUser(
+                normalized,
+                password,
+                role.toUpperCase(Locale.ROOT),
+                displayName.trim(),
+                cleanKaryasan,
+                resolvedRegionId
+            ));
         }
-        UserRecord created = new UserRecord(
-            normalized,
-            password,
-            role.toUpperCase(Locale.ROOT),
-            displayName.trim(),
-            (karyasan == null || karyasan.isBlank()) ? null : karyasan.trim(),
-            resolvedRegionId
-        );
-        data.users.add(created);
-        persist();
-        return created;
+        return toUserRecord(saved);
     }
 
-    public synchronized void recordLetterScope(Long letterId, String regionId, int year) {
-        if (letterId == null) return;
-        data.letterScopes.put(letterId, new LetterScope(getRegionOrDefault(regionId).id, year));
-        persist();
+    private void deactivateOtherYears(String regionId, Long keepId) {
+        for (RegisterYear y : yearRepo.findByRegionIdOrderByYearAsc(regionId)) {
+            if (!y.getId().equals(keepId) && y.isActive()) {
+                y.setActive(false);
+            }
+        }
     }
 
-    public synchronized LetterScope getLetterScope(Long letterId) {
-        if (letterId == null) {
-            return new LetterScope(DEFAULT_REGION_ID, DEFAULT_YEAR);
-        }
-        return data.letterScopes.getOrDefault(letterId, new LetterScope(DEFAULT_REGION_ID, DEFAULT_YEAR));
+    private RegionRecord toRegionRecord(Region r) {
+        List<Integer> years = yearRepo.findByRegionIdOrderByYearAsc(r.getId()).stream()
+            .map(RegisterYear::getYear)
+            .toList();
+        return new RegionRecord(r.getId(), r.getOfficeName(), r.getRegionName(), r.getActiveYear(), years);
     }
 
-    public synchronized void removeLetterScope(Long letterId) {
-        if (letterId == null) return;
-        if (data.letterScopes.remove(letterId) != null) {
-            persist();
-        }
+    private UserRecord toUserRecord(AppUser u) {
+        return new UserRecord(u.getUsername(), u.getPassword(), u.getRole(), u.getDisplayName(), u.getKaryasan(), u.getRegionId());
     }
 }

@@ -15,7 +15,6 @@ import in.gov.office.correspondence.repository.IdempotencyRepository;
 import in.gov.office.correspondence.repository.LetterAccessRepository;
 import in.gov.office.correspondence.repository.LetterRepository;
 import in.gov.office.correspondence.repository.SequenceRepository;
-import in.gov.office.correspondence.service.SystemRegistryService.LetterScope;
 import in.gov.office.correspondence.service.SystemRegistryService.RegionRecord;
 import java.text.Normalizer;
 import java.time.LocalDate;
@@ -66,14 +65,22 @@ public class LetterService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> nextSerialPreview(String rawType, LocalDate date) {
+        return nextSerialPreview(rawType, date, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> nextSerialPreview(String rawType, LocalDate date, UserInfo user) {
         String type = normalizeRegisterType(rawType);
+        RegionRecord region = registry.getRegionOrDefault(user != null ? user.regionId() : null);
+        Long yearId = registry.resolveYearId(region.id, region.activeYear);
         LocalDate effectiveDate = date != null ? date : LocalDate.now();
-        int year = effectiveDate.getYear();
+        int year = region.activeYear;
         int sequenceYear = sequenceYearFor(type, year);
-        long nextNumber = sequences.findNextValue(type, sequenceYear).orElse(1L);
+        long nextNumber = sequences.findNextValue(region.id, yearId, type, sequenceYear).orElse(1L);
         return Map.of(
             "serialNumber", formatSerial(type, year, nextNumber),
-            "receivedDate", effectiveDate.toString()
+            "receivedDate", effectiveDate.toString(),
+            "year", year
         );
     }
 
@@ -92,15 +99,18 @@ public class LetterService {
         }
         String type = normalizeRegisterType(r.registerType());
         RegionRecord region = registry.getRegionOrDefault(user != null ? user.regionId() : null);
+        Long yearId = registry.resolveYearId(region.id, region.activeYear);
         LocalDate receivedDate = r.receivedDate() != null ? r.receivedDate() : LocalDate.now();
         int year = region.activeYear;
         int sequenceYear = sequenceYearFor(type, year);
-        sequences.ensureSequence(type, sequenceYear);
-        RegisterSequence seq = sequences.lockSequence(type, sequenceYear)
+        sequences.ensureSequence(region.id, yearId, type, sequenceYear);
+        RegisterSequence seq = sequences.lockSequence(region.id, yearId, type, sequenceYear)
             .orElseThrow(() -> new IllegalStateException("Sequence row missing"));
         long number = seq.take();
 
         Letter l = new Letter();
+        l.setRegionId(region.id);
+        l.setYearId(yearId);
         l.setRegisterType(type);
         l.setSerialNumber(formatSerial(type, year, number));
         l.setLetterNumber(nfc(r.letterNumber()));
@@ -114,7 +124,6 @@ public class LetterService {
         l.setPriority(nfc(r.priority()));
         l.setStatus(type.equals("INWARD") ? "PENDING" : "DISPATCHED");
         l = letters.saveAndFlush(l);
-        registry.recordLetterScope(l.getId(), region.id, year);
 
         if (type.equals("INWARD")) {
             accesses.save(new LetterKaryasanAccess(l.getId(), l.getKaryasan(), "ACTIVE"));
@@ -126,9 +135,29 @@ public class LetterService {
         return l;
     }
 
+    private void assertAccessible(Letter l, UserInfo user) {
+        if (user == null || "SUPER_ADMIN".equals(user.role())) {
+            return;
+        }
+        RegionRecord region = registry.getRegionOrDefault(user.regionId());
+        Long activeYearId = registry.resolveYearId(region.id, region.activeYear);
+        if (!region.id.equalsIgnoreCase(l.getRegionId()) || !activeYearId.equals(l.getYearId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "तुम्हाला इतर कार्यालयातील किंवा वर्षातील पत्र पाहण्याची परवानगी नाही.");
+        }
+        if ("KARYASAN".equals(user.role()) && !belongsToUserKaryasan(l.getKaryasan(), user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "हे पत्र तुमच्या कार्यासनाकडे नाही.");
+        }
+    }
+
     @Transactional
     public Letter update(Long id, UpdateLetterRequest r) {
+        return update(id, r, null);
+    }
+
+    @Transactional
+    public Letter update(Long id, UpdateLetterRequest r, UserInfo user) {
         Letter l = get(id);
+        assertAccessible(l, user);
         String oldKaryasan = l.getKaryasan();
         String newKaryasan = nfc(r.karyasan());
 
@@ -155,19 +184,24 @@ public class LetterService {
             newKaryasan,
             null,
             "नोंद अद्ययावत केली",
-            "SYSTEM"
+            user != null ? user.displayName() : "SYSTEM"
         ));
         return letters.saveAndFlush(l);
     }
 
     @Transactional
     public void delete(Long id) {
+        delete(id, null);
+    }
+
+    @Transactional
+    public void delete(Long id, UserInfo user) {
         Letter l = get(id);
+        assertAccessible(l, user);
         idems.deleteByLetterId(id);
         events.deleteByLetterId(id);
         accesses.deleteByLetterId(id);
         letters.delete(l);
-        registry.removeLetterScope(id);
     }
 
     @Transactional(readOnly = true)
@@ -202,7 +236,7 @@ public class LetterService {
         }
         if (user != null && "KARYASAN".equals(user.role())) {
             return results.stream()
-                .filter(l -> belongsToHeadKaryasan(l.getKaryasan(), user.karyasan()))
+                .filter(l -> belongsToUserKaryasan(l.getKaryasan(), user))
                 .toList();
         }
         return results;
@@ -320,14 +354,14 @@ public class LetterService {
     }
 
     private boolean matchesScope(Letter letter, String regionFilter, Integer yearFilter) {
-        LetterScope scope = registry.getLetterScope(letter.getId());
         if (regionFilter != null && !regionFilter.isBlank() && !"ALL".equalsIgnoreCase(regionFilter)) {
-            if (!scope.regionId.equalsIgnoreCase(regionFilter.trim())) {
+            if (!regionFilter.trim().equalsIgnoreCase(letter.getRegionId())) {
                 return false;
             }
         }
         if (yearFilter != null && yearFilter > 0) {
-            return scope.year == yearFilter;
+            Integer letterYear = registry.getYearValue(letter.getYearId());
+            return letterYear != null && letterYear == yearFilter.intValue();
         }
         return true;
     }
@@ -341,6 +375,13 @@ public class LetterService {
     public Letter get(Long id) {
         return letters.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "पत्र सापडले नाही"));
+    }
+
+    @Transactional(readOnly = true)
+    public Letter get(Long id, UserInfo user) {
+        Letter l = get(id);
+        assertAccessible(l, user);
+        return l;
     }
 
     @Transactional
@@ -408,22 +449,32 @@ public class LetterService {
 
     @Transactional(readOnly = true)
     public List<LetterKaryasanAccess> accessHistory(Long id) {
-        get(id);
+        return accessHistory(id, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LetterKaryasanAccess> accessHistory(Long id, UserInfo user) {
+        Letter l = get(id);
+        assertAccessible(l, user);
         return accesses.findByLetterIdOrderByGrantedAtAsc(id);
     }
 
     @Transactional(readOnly = true)
     public List<LetterEvent> eventHistory(Long id) {
-        get(id);
+        return eventHistory(id, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LetterEvent> eventHistory(Long id, UserInfo user) {
+        Letter l = get(id);
+        assertAccessible(l, user);
         return events.findByLetterIdOrderByCreatedAtAsc(id);
     }
 
     @Transactional
     public Map<String, Object> saveKaryasanAction(Long id, KaryasanActionRequest request, UserInfo user) {
         Letter l = get(id);
-        if (user != null && "KARYASAN".equals(user.role()) && !belongsToHeadKaryasan(l.getKaryasan(), user.karyasan())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "हे पत्र तुमच्या कार्यासनाकडे नाही.");
-        }
+        assertAccessible(l, user);
         String decision = request.decision().trim().toUpperCase(Locale.ROOT);
         if (!VALID_DECISIONS.contains(decision)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "अवैध कार्यवाही स्थिती");
@@ -458,15 +509,28 @@ public class LetterService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getKaryasanAction(Long id) {
+        return getKaryasanAction(id, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getKaryasanAction(Long id, UserInfo user) {
         Letter l = get(id);
+        assertAccessible(l, user);
         return extractLatestAction(l);
     }
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> reminders(UserInfo user) {
         LocalDate today = LocalDate.now();
-        return letters.findByRegisterTypeOrderByCreatedAtDesc("INWARD").stream()
-            .filter(l -> user == null || !"KARYASAN".equals(user.role()) || belongsToHeadKaryasan(l.getKaryasan(), user.karyasan()))
+        List<Letter> scopedInward = letters.findByRegisterTypeOrderByCreatedAtDesc("INWARD");
+        if (user != null && !"SUPER_ADMIN".equals(user.role())) {
+            RegionRecord region = registry.getRegionOrDefault(user.regionId());
+            scopedInward = scopedInward.stream()
+                .filter(l -> matchesScope(l, region.id, region.activeYear))
+                .toList();
+        }
+        return scopedInward.stream()
+            .filter(l -> user == null || !"KARYASAN".equals(user.role()) || belongsToUserKaryasan(l.getKaryasan(), user))
             .filter(l -> "PENDING".equals(l.getStatus()))
             .map(l -> {
                 Map<String, Object> action = extractLatestAction(l);
@@ -507,7 +571,22 @@ public class LetterService {
     @Transactional(readOnly = true)
     public Map<String, Object> dashboard(UserInfo user) {
         LocalDate today = LocalDate.now();
-        List<Letter> inwardAll = letters.findByRegisterTypeOrderByCreatedAtDesc("INWARD");
+        List<Letter> rawInward = letters.findByRegisterTypeOrderByCreatedAtDesc("INWARD");
+        List<Letter> rawOutward = letters.findByRegisterTypeOrderByCreatedAtDesc("OUTWARD");
+        final List<Letter> inwardAll;
+        final List<Letter> outwardAll;
+        if (user != null && !"SUPER_ADMIN".equals(user.role())) {
+            RegionRecord region = registry.getRegionOrDefault(user.regionId());
+            inwardAll = rawInward.stream()
+                .filter(l -> matchesScope(l, region.id, region.activeYear))
+                .toList();
+            outwardAll = rawOutward.stream()
+                .filter(l -> matchesScope(l, region.id, region.activeYear))
+                .toList();
+        } else {
+            inwardAll = rawInward;
+            outwardAll = rawOutward;
+        }
         List<Map<String, Object>> activeReminders = reminders(user);
         long remindersDue = activeReminders.stream()
             .filter(r -> !LocalDate.parse(String.valueOf(r.get("reminderDate"))).isAfter(today))
@@ -515,7 +594,7 @@ public class LetterService {
 
         if (user != null && "KARYASAN".equals(user.role())) {
             List<Letter> mine = inwardAll.stream()
-                .filter(l -> belongsToHeadKaryasan(l.getKaryasan(), user.karyasan()))
+                .filter(l -> belongsToUserKaryasan(l.getKaryasan(), user))
                 .toList();
             long pending = mine.stream().filter(l -> "PENDING".equals(l.getStatus())).count();
             long approved = mine.stream().filter(l -> "APPROVED".equals(l.getStatus())).count();
@@ -566,7 +645,12 @@ public class LetterService {
             "कार्यासन क्र. ७",
             "कार्यासन क्र. ८",
             "कार्यासन क्र. ९",
-            "कार्यासन क्र. १०"
+            "कार्यासन क्र. १०",
+            "कार्यासन क्र. ११",
+            "कार्यासन क्र. १२",
+            "कार्यासन क्र. १३",
+            "कार्यासन क्र. १४",
+            "कार्यासन क्र. १५"
         );
         List<Map<String, Object>> byHead = heads.stream()
             .map(head -> {
@@ -586,12 +670,14 @@ public class LetterService {
             })
             .toList();
 
+        long pendingCount = inwardAll.stream().filter(l -> "PENDING".equals(l.getStatus())).count();
+        long completedCount = inwardAll.stream().filter(l -> "APPROVED".equals(l.getStatus())).count();
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("scope", "ALL");
-        result.put("totalInward", letters.countByRegisterType("INWARD"));
-        result.put("totalOutward", letters.countByRegisterType("OUTWARD"));
-        result.put("pending", letters.countByStatus("PENDING"));
-        result.put("completed", letters.countByStatus("APPROVED"));
+        result.put("scope", "REGION");
+        result.put("totalInward", inwardAll.size());
+        result.put("totalOutward", outwardAll.size());
+        result.put("pending", pendingCount);
+        result.put("completed", completedCount);
         result.put("remindersDue", remindersDue);
         result.put("byKaryasan", byHead);
         return result;
@@ -641,6 +727,14 @@ public class LetterService {
         return map;
     }
 
+    private boolean belongsToUserKaryasan(String letterKaryasan, UserInfo user) {
+        if (letterKaryasan == null || user == null) return false;
+        if (user.subKaryasan() != null && !user.subKaryasan().isBlank()) {
+            return nfc(letterKaryasan.trim()).equals(nfc(user.subKaryasan().trim()));
+        }
+        return belongsToHeadKaryasan(letterKaryasan, user.karyasan());
+    }
+
     private boolean belongsToHeadKaryasan(String letterKaryasan, String headKaryasan) {
         if (letterKaryasan == null || headKaryasan == null) return false;
         String value = nfc(letterKaryasan.trim());
@@ -657,15 +751,12 @@ public class LetterService {
     }
 
     private int sequenceYearFor(String type, int year) {
-        // Use a single global sequence (year 0) for INWARD so १, २, ३... never collide across year rollovers.
-        return "INWARD".equals(type) ? 0 : year;
+        // Each (क्षेत्र_आयडी, वर्ष_आयडी, नोंदवही_प्रकार) has its own sequence starting at १.
+        return year;
     }
 
     private String formatSerial(String type, int year, long number) {
-        if ("INWARD".equals(type)) {
-            return toMarathiDigits(number);
-        }
-        return "जावक/" + year + "/" + String.format("%05d", number);
+        return toMarathiDigits(number);
     }
 
     private String toMarathiDigits(long number) {

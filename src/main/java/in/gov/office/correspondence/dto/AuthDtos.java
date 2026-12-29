@@ -10,7 +10,8 @@ public final class AuthDtos {
     public record LoginRequest(
         @NotBlank String username,
         @NotBlank String password,
-        String regionId
+        String regionId,
+        String subKaryasan
     ) {}
 
     public record UserInfo(
@@ -21,7 +22,8 @@ public final class AuthDtos {
         String regionId,
         String regionName,
         String officeName,
-        int activeYear
+        int activeYear,
+        String subKaryasan
     ) {}
 
     public record LoginResponse(

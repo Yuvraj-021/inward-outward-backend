@@ -38,7 +38,10 @@ public class AuthService {
         String effectiveRegionId = "SUPER_ADMIN".equals(account.role) && request.regionId() != null && !request.regionId().isBlank()
             ? request.regionId()
             : account.regionId;
-        UserInfo info = toUserInfo(account, effectiveRegionId);
+        String subKaryasan = ("KARYASAN".equals(account.role) && request.subKaryasan() != null && !request.subKaryasan().isBlank())
+            ? request.subKaryasan().trim()
+            : null;
+        UserInfo info = toUserInfo(account, effectiveRegionId, subKaryasan);
         String token = UUID.randomUUID().toString();
         sessions.put(token, info);
         return new LoginResponse(token, info);
@@ -66,18 +69,24 @@ public class AuthService {
     }
 
     private UserInfo toUserInfo(UserRecord u, String overrideRegionId) {
+        return toUserInfo(u, overrideRegionId, null);
+    }
+
+    private UserInfo toUserInfo(UserRecord u, String overrideRegionId, String subKaryasan) {
         RegionRecord region = registry.getRegionOrDefault(
             overrideRegionId != null && !overrideRegionId.isBlank() ? overrideRegionId : u.regionId
         );
+        String displayName = (subKaryasan != null && !subKaryasan.isBlank()) ? subKaryasan : u.displayName;
         return new UserInfo(
             u.username,
             u.role,
-            u.displayName,
+            displayName,
             u.karyasan,
             region.id,
             region.regionName,
             region.officeName,
-            region.activeYear
+            region.activeYear,
+            subKaryasan
         );
     }
 

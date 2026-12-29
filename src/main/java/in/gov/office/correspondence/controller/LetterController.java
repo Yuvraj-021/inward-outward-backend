@@ -43,9 +43,11 @@ public class LetterController {
     @GetMapping("/letters/next-serial")
     public Map<String, Object> nextSerial(
         @RequestParam(defaultValue = "INWARD") String type,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @RequestHeader(value = "Authorization", required = false) String authorization
     ) {
-        return service.nextSerialPreview(type, date);
+        UserInfo user = authService.resolveOptionalUser(authorization).orElse(null);
+        return service.nextSerialPreview(type, date, user);
     }
 
     @PostMapping("/letters")
@@ -71,7 +73,7 @@ public class LetterController {
         if (user != null && "KARYASAN".equals(user.role())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "कार्यासन वापरकर्त्यास मूळ आवक नोंद संपादित करण्याची परवानगी नाही.");
         }
-        return service.update(id, r);
+        return service.update(id, r, user);
     }
 
     @DeleteMapping("/letters/{id}")
@@ -84,7 +86,7 @@ public class LetterController {
         if (user != null && "KARYASAN".equals(user.role())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "कार्यासन वापरकर्त्यास नोंद हटवण्याची परवानगी नाही.");
         }
-        service.delete(id);
+        service.delete(id, user);
     }
 
     @GetMapping("/letters")
@@ -100,13 +102,21 @@ public class LetterController {
     }
 
     @GetMapping("/letters/{id}")
-    public Letter get(@PathVariable Long id) {
-        return service.get(id);
+    public Letter get(
+        @PathVariable Long id,
+        @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        UserInfo user = authService.resolveOptionalUser(authorization).orElse(null);
+        return service.get(id, user);
     }
 
     @GetMapping("/letters/{id}/karyasan-action")
-    public Map<String, Object> getKaryasanAction(@PathVariable Long id) {
-        return service.getKaryasanAction(id);
+    public Map<String, Object> getKaryasanAction(
+        @PathVariable Long id,
+        @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        UserInfo user = authService.resolveOptionalUser(authorization).orElse(null);
+        return service.getKaryasanAction(id, user);
     }
 
     @PostMapping("/letters/{id}/karyasan-action")
@@ -128,13 +138,21 @@ public class LetterController {
     }
 
     @GetMapping("/letters/{id}/access-history")
-    public List<?> accessHistory(@PathVariable Long id) {
-        return service.accessHistory(id);
+    public List<?> accessHistory(
+        @PathVariable Long id,
+        @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        UserInfo user = authService.resolveOptionalUser(authorization).orElse(null);
+        return service.accessHistory(id, user);
     }
 
     @GetMapping("/letters/{id}/history")
-    public List<?> history(@PathVariable Long id) {
-        return service.eventHistory(id);
+    public List<?> history(
+        @PathVariable Long id,
+        @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        UserInfo user = authService.resolveOptionalUser(authorization).orElse(null);
+        return service.eventHistory(id, user);
     }
 
     @PostMapping("/letters/{id}/forward")
