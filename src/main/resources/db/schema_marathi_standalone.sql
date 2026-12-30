@@ -157,20 +157,46 @@ VALUES ('nashik', 2027, 1);
 
 INSERT IGNORE INTO `वापरकर्ते` (`वापरकर्ता_आयडी`, `पासवर्ड`, `भूमिका`, `प्रदर्शित_नाव`, `कार्यासन`, `क्षेत्र_आयडी`) VALUES
 ('superadmin', 'superadmin', 'SUPER_ADMIN', 'सुपर अॅडमिन', NULL, 'nashik'),
-('inward', 'inward', 'INWARD', 'आवक विभाग', NULL, 'nashik'),
-('outward', 'outward', 'OUTWARD', 'जावक विभाग', NULL, 'nashik'),
-('karyasan1', 'karyasan1', 'KARYASAN', 'कार्यासन क्र. १', 'कार्यासन क्र. १', 'nashik'),
-('karyasan2', 'karyasan2', 'KARYASAN', 'कार्यासन क्र. २', 'कार्यासन क्र. २', 'nashik'),
-('karyasan3', 'karyasan3', 'KARYASAN', 'कार्यासन क्र. ३', 'कार्यासन क्र. ३', 'nashik'),
-('karyasan4', 'karyasan4', 'KARYASAN', 'कार्यासन क्र. ४', 'कार्यासन क्र. ४', 'nashik'),
-('karyasan5', 'karyasan5', 'KARYASAN', 'कार्यासन क्र. ५', 'कार्यासन क्र. ५', 'nashik'),
-('karyasan6', 'karyasan6', 'KARYASAN', 'कार्यासन क्र. ६', 'कार्यासन क्र. ६', 'nashik'),
-('karyasan7', 'karyasan7', 'KARYASAN', 'कार्यासन क्र. ७', 'कार्यासन क्र. ७', 'nashik'),
-('karyasan8', 'karyasan8', 'KARYASAN', 'कार्यासन क्र. ८', 'कार्यासन क्र. ८', 'nashik'),
-('karyasan9', 'karyasan9', 'KARYASAN', 'कार्यासन क्र. ९', 'कार्यासन क्र. ९', 'nashik'),
-('karyasan10', 'karyasan10', 'KARYASAN', 'कार्यासन क्र. १०', 'कार्यासन क्र. १०', 'nashik'),
-('karyasan11', 'karyasan11', 'KARYASAN', 'कार्यासन क्र. ११', 'कार्यासन क्र. ११', 'nashik'),
-('karyasan12', 'karyasan12', 'KARYASAN', 'कार्यासन क्र. १२', 'कार्यासन क्र. १२', 'nashik'),
-('karyasan13', 'karyasan13', 'KARYASAN', 'कार्यासन क्र. १३', 'कार्यासन क्र. १३', 'nashik'),
-('karyasan14', 'karyasan14', 'KARYASAN', 'कार्यासन क्र. १४', 'कार्यासन क्र. १४', 'nashik'),
-('karyasan15', 'karyasan15', 'KARYASAN', 'कार्यासन क्र. १५', 'कार्यासन क्र. १५', 'nashik');
+('nashik-101-inward', 'nashik-101-inward', 'INWARD', 'आवक विभाग', NULL, 'nashik'),
+('nashik-101-outward', 'nashik-101-outward', 'OUTWARD', 'जावक विभाग', NULL, 'nashik'),
+('nashik-101-karyasan1', 'nashik-101-karyasan1', 'KARYASAN', 'कार्यासन क्र. १', 'कार्यासन क्र. १', 'nashik'),
+('nashik-101-karyasan2', 'nashik-101-karyasan2', 'KARYASAN', 'कार्यासन क्र. २', 'कार्यासन क्र. २', 'nashik'),
+('nashik-101-karyasan3', 'nashik-101-karyasan3', 'KARYASAN', 'कार्यासन क्र. ३', 'कार्यासन क्र. ३', 'nashik'),
+('nashik-101-karyasan4', 'nashik-101-karyasan4', 'KARYASAN', 'कार्यासन क्र. ४', 'कार्यासन क्र. ४', 'nashik'),
+('nashik-101-karyasan5', 'nashik-101-karyasan5', 'KARYASAN', 'कार्यासन क्र. ५', 'कार्यासन क्र. ५', 'nashik'),
+('nashik-101-karyasan6', 'nashik-101-karyasan6', 'KARYASAN', 'कार्यासन क्र. ६', 'कार्यासन क्र. ६', 'nashik'),
+('nashik-101-karyasan7', 'nashik-101-karyasan7', 'KARYASAN', 'कार्यासन क्र. ७', 'कार्यासन क्र. ७', 'nashik'),
+('nashik-101-karyasan8', 'nashik-101-karyasan8', 'KARYASAN', 'कार्यासन क्र. ८', 'कार्यासन क्र. ८', 'nashik'),
+('nashik-101-karyasan9', 'nashik-101-karyasan9', 'KARYASAN', 'कार्यासन क्र. ९', 'कार्यासन क्र. ९', 'nashik'),
+('nashik-101-karyasan10', 'nashik-101-karyasan10', 'KARYASAN', 'कार्यासन क्र. १०', 'कार्यासन क्र. १०', 'nashik'),
+('nashik-101-karyasan11', 'nashik-101-karyasan11', 'KARYASAN', 'कार्यासन क्र. ११', 'कार्यासन क्र. ११', 'nashik'),
+('nashik-101-karyasan12', 'nashik-101-karyasan12', 'KARYASAN', 'कार्यासन क्र. १२', 'कार्यासन क्र. १२', 'nashik'),
+('nashik-101-karyasan13', 'nashik-101-karyasan13', 'KARYASAN', 'कार्यासन क्र. १३', 'कार्यासन क्र. १३', 'nashik'),
+('nashik-101-karyasan14', 'nashik-101-karyasan14', 'KARYASAN', 'कार्यासन क्र. १४', 'कार्यासन क्र. १४', 'nashik'),
+('nashik-101-karyasan15', 'nashik-101-karyasan15', 'KARYASAN', 'कार्यासन क्र. १५', 'कार्यासन क्र. १५', 'nashik');
+
+INSERT IGNORE INTO `वापरकर्ते`
+    (`वापरकर्ता_आयडी`, `पासवर्ड`, `भूमिका`, `प्रदर्शित_नाव`, `कार्यासन`, `क्षेत्र_आयडी`)
+SELECT
+    CONCAT('nashik-101-karyasan', `head`.`n`, '(', `sub`.`n`, ')'),
+    CONCAT('nashik-101-karyasan', `head`.`n`, '(', `sub`.`n`, ')'),
+    'KARYASAN',
+    CONCAT('कार्यासन क्र. ', `head`.`marathi`, ' (', `sub`.`marathi`, ')'),
+    CONCAT('कार्यासन क्र. ', `head`.`marathi`, ' (', `sub`.`marathi`, ')'),
+    'nashik'
+FROM (
+    SELECT 1 AS `n`, '१' AS `marathi` UNION ALL SELECT 2, '२' UNION ALL
+    SELECT 3, '३' UNION ALL SELECT 4, '४' UNION ALL SELECT 5, '५' UNION ALL
+    SELECT 6, '६' UNION ALL SELECT 7, '७' UNION ALL SELECT 8, '८' UNION ALL
+    SELECT 9, '९' UNION ALL SELECT 10, '१०' UNION ALL SELECT 11, '११' UNION ALL
+    SELECT 12, '१२' UNION ALL SELECT 13, '१३' UNION ALL SELECT 14, '१४' UNION ALL
+    SELECT 15, '१५'
+) AS `head`
+CROSS JOIN (
+    SELECT 1 AS `n`, '१' AS `marathi` UNION ALL SELECT 2, '२' UNION ALL
+    SELECT 3, '३' UNION ALL SELECT 4, '४' UNION ALL SELECT 5, '५' UNION ALL
+    SELECT 6, '६' UNION ALL SELECT 7, '७' UNION ALL SELECT 8, '८' UNION ALL
+    SELECT 9, '९' UNION ALL SELECT 10, '१०' UNION ALL SELECT 11, '११' UNION ALL
+    SELECT 12, '१२' UNION ALL SELECT 13, '१३' UNION ALL SELECT 14, '१४' UNION ALL
+    SELECT 15, '१५'
+) AS `sub`;

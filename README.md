@@ -1,5 +1,7 @@
 # आवक-जावक व्यवस्थापन — Spring Boot API
 
+PHP migration: see [php/README.md](./php/README.md).
+
 ## आवश्यक सॉफ्टवेअर
 - JDK 21+
 - Maven 3.9+
